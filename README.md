@@ -104,7 +104,7 @@ Optional:
 | `IMAGE_POST_COUNT` | `0` | Optional AI images for the base bot |
 | `ENABLE_LLM_SCORING` | `false` | Legacy base-bot optional scorer; scheduled strategy scoring is now always part of the content pipeline |
 | `NVIDIA_MODEL` | `z-ai/glm-5.3-flash` | Nvidia NIM model used for LLM generation |
-| `NVIDIA_FALLBACK_MODELS` | `openai/gpt-oss-20b` | Comma-separated Nvidia NIM fallback models |
+| `NVIDIA_FALLBACK_MODELS` | `openai/gpt-oss-120b` | Comma-separated Nvidia NIM fallback models |
 | `HF_IMAGE_MODEL` | `black-forest-labs/FLUX.1-schnell` | Hugging Face image model used when `HF_TOKEN` is configured |
 
 `TOTAL_POSTS` is intentionally fixed to `1` by the strategy workflow. The base `bot.py` remains capable of multi-post generation for compatibility/local use.
