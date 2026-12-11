@@ -84,12 +84,12 @@ class BotUnitTests(unittest.TestCase):
         retired = MagicMock(status_code=410, text='{"detail":"model has reached end of life"}')
         accepted = MagicMock(status_code=200)
         accepted.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
-        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), patch.object(bot, "NVIDIA_MODEL", "nvidia/retired-model"), patch.object(bot, "NVIDIA_FALLBACK_MODELS", (bot.DEFAULT_NVIDIA_FALLBACK_MODEL,)), patch.object(bot, "request_with_retries", side_effect=[retired, accepted]) as mocked:
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), patch.object(bot, "NVIDIA_MODEL", "nvidia/retired-model"), patch.object(bot, "NVIDIA_FALLBACK_MODELS", (bot.DEFAULT_NVIDIA_FALLBACK_MODELS[0],)), patch.object(bot, "request_with_retries", side_effect=[retired, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 2)
         self.assertEqual(mocked.call_args_list[0].kwargs["json"]["model"], "nvidia/retired-model")
-        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], bot.DEFAULT_NVIDIA_FALLBACK_MODEL)
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], bot.DEFAULT_NVIDIA_FALLBACK_MODELS[0])
 
     def test_nvidia_chat_json_mode_falls_back_on_400(self):
         rejected = MagicMock(status_code=400, text="response_format not supported")
