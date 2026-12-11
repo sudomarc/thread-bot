@@ -18,8 +18,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: thread-bot-main
-  cancel-in-progress: false
+  # Keep PR verification independent from the production strategy run.
+  # Serialize main/scheduled/manual runs so state updates cannot overlap.
+  group: thread-bot-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PYTHONUNBUFFERED: '1'
