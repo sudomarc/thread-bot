@@ -18,6 +18,9 @@ class BotUnitTests(unittest.TestCase):
         self.assertEqual(mocked.call_args.args[1], "https://integrate.api.nvidia.com/v1/chat/completions")
         self.assertEqual(sent_payload["response_format"], {"type": "json_object"})
         self.assertEqual(sent_payload["temperature"], 0.4)
+        self.assertFalse(sent_payload["stream"])
+        self.assertEqual(mocked.call_args.kwargs["headers"]["Accept"], "application/json")
+        self.assertEqual(mocked.call_args.kwargs["retries"], 1)
 
     def test_nvidia_chat_plain_mode_omits_response_format(self):
         mock_response = MagicMock(status_code=200)
@@ -28,6 +31,32 @@ class BotUnitTests(unittest.TestCase):
         sent_payload = mocked.call_args.kwargs["json"]
         self.assertNotIn("response_format", sent_payload)
         self.assertEqual(sent_payload["temperature"], 0.85)
+
+    def test_default_nvidia_fallback_uses_v1_models_verified_id(self):
+        self.assertEqual(
+            bot.DEFAULT_NVIDIA_FALLBACK_MODEL,
+            "minimaxai/minimax-m3.1-flash",
+        )
+
+    def test_nvidia_chat_fails_fast_for_authentication_and_billing_errors(self):
+        for status_code, expected_message in ((401, "verify NVIDIA_API_KEY"), (402, "credits")):
+            with self.subTest(status_code=status_code):
+                failure = MagicMock(status_code=status_code, text='{"error":{"message":"account error"}}')
+                with patch.object(bot, "NVIDIA_API_KEY", "test-key"), patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("fallback-one", "fallback-two")), patch.object(bot, "request_with_retries", return_value=failure) as mocked:
+                    with self.assertRaisesRegex(RuntimeError, expected_message):
+                        bot.nvidia_chat_json("prompt")
+                self.assertEqual(mocked.call_count, 1)
+
+    def test_nvidia_chat_falls_back_when_primary_model_is_retired(self):
+        retired = MagicMock(status_code=410, text='{"detail":"model has reached end of life"}')
+        accepted = MagicMock(status_code=200)
+        accepted.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), patch.object(bot, "NVIDIA_MODEL", "nvidia/retired-model"), patch.object(bot, "NVIDIA_FALLBACK_MODELS", (bot.DEFAULT_NVIDIA_FALLBACK_MODEL,)), patch.object(bot, "request_with_retries", side_effect=[retired, accepted]) as mocked:
+            result = bot.nvidia_chat_json("prompt")
+        self.assertEqual(result, '{"ok": true}')
+        self.assertEqual(mocked.call_count, 2)
+        self.assertEqual(mocked.call_args_list[0].kwargs["json"]["model"], "nvidia/retired-model")
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], bot.DEFAULT_NVIDIA_FALLBACK_MODEL)
 
     def test_nvidia_chat_json_mode_falls_back_on_400(self):
         rejected = MagicMock(status_code=400, text="response_format not supported")
@@ -291,6 +320,8 @@ SOURCE: NEWS 3
         self.assertIn("test:\n    # Every pull request and main push must execute the repository verification.", workflow)
         self.assertNotIn("if: github.event_name != 'push' || contains(github.event.head_commit.message, '[run-bot]')", workflow)
         self.assertIn("if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-bot]'))", workflow)
+        self.assertIn("NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL || 'z-ai/glm-5.3-flash' }}", workflow)
+        self.assertIn("NVIDIA_FALLBACK_MODELS: ${{ vars.NVIDIA_FALLBACK_MODELS || 'minimaxai/minimax-m3.1-flash' }}", workflow)
 
     def _save_and_return(self, state):
         with tempfile.TemporaryDirectory() as directory:
