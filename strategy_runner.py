@@ -89,6 +89,10 @@ CREATOR_STYLE_GUIDE = (
 )
 
 PIPELINE_REPORT_PATH = "state/latest_content_evaluation.txt"
+MAX_STRATEGY_REWRITE_ATTEMPTS = 2
+PUBLISH_IDEA_SCORE_THRESHOLD = 85.0
+PUBLISH_QUALITY_SCORE_THRESHOLD = 80.0
+PUBLISH_FACT_CONFIDENCE_THRESHOLD = 0.8
 
 ARTICLE_RELEVANCE_KEYWORDS = {
     "builder_experience": {
@@ -258,6 +262,42 @@ def _instrument_provider(provider, attempt):
 def _diagnose_result(result):
     diagnosed = dict(result)
     decision = str(diagnosed.get("decision", "UNKNOWN")).upper()
+    if decision == "REWRITE":
+        failures = []
+        top_pick = diagnosed.get("top_pick") or {}
+        idea_score = top_pick.get("idea_score")
+        quality_score = diagnosed.get("quality_score")
+        fact_confidence = diagnosed.get("fact_confidence")
+        if isinstance(idea_score, (int, float)) and idea_score < PUBLISH_IDEA_SCORE_THRESHOLD:
+            failures.append(
+                f"idea_score={idea_score:.1f}/100 is below {PUBLISH_IDEA_SCORE_THRESHOLD:.0f}"
+            )
+        if isinstance(quality_score, (int, float)) and quality_score < PUBLISH_QUALITY_SCORE_THRESHOLD:
+            failures.append(
+                f"quality_score={quality_score:.1f}/100 is below {PUBLISH_QUALITY_SCORE_THRESHOLD:.0f}"
+            )
+        if isinstance(fact_confidence, (int, float)) and fact_confidence < PUBLISH_FACT_CONFIDENCE_THRESHOLD:
+            failures.append(
+                f"fact_confidence={fact_confidence:.2f} is below {PUBLISH_FACT_CONFIDENCE_THRESHOLD:.2f}"
+            )
+        stress = diagnosed.get("stress_test") or {}
+        if isinstance(stress, dict) and not stress.get("all_pass", False):
+            failed = []
+            for name, passed in stress.items():
+                if name == "all_pass":
+                    continue
+                if isinstance(passed, dict):
+                    failed.extend(key for key, value in passed.items() if not bool(value))
+                elif not bool(passed):
+                    failed.append(name)
+            failures.extend(f"stress_check={name}" for name in failed)
+        diagnosed["stage"] = "final_decision"
+        diagnosed["rejection_reason"] = (
+            "Publish gates not met: " + "; ".join(failures)
+            if failures else "Final decision requested a rewrite; publish gates were not met."
+        )
+        diagnosed["recoverable"] = True
+        return diagnosed
     if decision != "REJECT":
         return diagnosed
 
@@ -580,6 +620,51 @@ def _retry_nvidia_chat(prompt):
     return bot.nvidia_chat(prompt, json_mode=False)
 
 
+def _strategy_rewrite_brief(editorial_brief, previous_result, rewrite_attempt):
+    """Give the next bounded rewrite concrete feedback from the previous evaluation."""
+    diagnosed = _diagnose_result(previous_result)
+    top_pick = diagnosed.get("top_pick") or {}
+    post_type = diagnosed.get("post_type")
+    hard_dimensions = (
+        POST_TYPE_CONTRACTS.get(post_type, {}).get("hard_idea_dimensions", ())
+        if post_type else ()
+    )
+    idea_dimensions = top_pick.get("scores") or {}
+    weak_dimensions = [
+        f"{name}={idea_dimensions[name]}/10"
+        for name in hard_dimensions
+        if name in idea_dimensions
+        and isinstance(idea_dimensions[name], (int, float))
+        and idea_dimensions[name] < 7
+    ]
+    previous_idea = top_pick.get("core_claim", "")
+    previous_draft = str(diagnosed.get("draft", "")).strip()
+    idea_score = top_pick.get("idea_score", "unknown")
+    quality_score = diagnosed.get("quality_score", "unknown")
+    fact_confidence = diagnosed.get("fact_confidence", "unknown")
+    feedback = [
+        f"QUALITY-GATE REWRITE pass {rewrite_attempt}/{MAX_STRATEGY_REWRITE_ATTEMPTS}.",
+        f"Previous selected idea: {previous_idea or 'not available'}.",
+        f"Previous idea score: {idea_score}/100; previous quality score: {quality_score}/100; factual confidence: {fact_confidence}.",
+        f"Why the previous result was not publishable: {diagnosed.get('rejection_reason', 'publish gates not met')}.",
+        "Improve the underlying idea, not just the wording. Replace a vague or generic framing with a more concrete mechanism, meaningful trade-off, named subject, or specific reader decision that is supported by the source.",
+        "Use the previous draft only as editorial context, never as factual evidence.",
+        "Do not keep the same idea unless its actual substance becomes materially stronger.",
+        "Do not invent personal experience, facts, dates, numbers, quotes, capabilities, or outcomes.",
+        "Do not inflate numerical scores to pass. Every score must reflect the actual angle and draft.",
+        f"Final publication still requires idea score >= {PUBLISH_IDEA_SCORE_THRESHOLD:.0f}/100, quality score >= {PUBLISH_QUALITY_SCORE_THRESHOLD:.0f}/100, fact confidence >= {PUBLISH_FACT_CONFIDENCE_THRESHOLD:.2f}, and every stress check to pass.",
+    ]
+    if weak_dimensions:
+        feedback.append(
+            "Hard idea dimensions below 7/10 on the previous attempt: "
+            + ", ".join(weak_dimensions)
+            + ". Improve these substantively."
+        )
+    if previous_draft:
+        feedback.append(f"Previous draft (do not copy unchanged): {previous_draft}")
+    return f"{editorial_brief} " + " ".join(feedback)
+
+
 def generate_strategy_threads(articles, state):
     cursor = int(state.get("strategy_cursor", 0))
     recipe = STRATEGY_POSTS[cursor % len(STRATEGY_POSTS)]
@@ -591,8 +676,14 @@ def generate_strategy_threads(articles, state):
     editorial_brief = _editorial_brief_from_slot(recipe, relatable_topic)
 
     result = _run_pipeline(topic, article, editorial_brief, post_type=post_type)
-    if result.get("decision") == "REWRITE":
-        rewrite_brief = f"{editorial_brief} Rewrite pass: preserve the strongest defensible claim, increase specificity and tension, and remove generic wording."
+    rewrite_attempt = 0
+    while result.get("decision") == "REWRITE" and rewrite_attempt < MAX_STRATEGY_REWRITE_ATTEMPTS:
+        rewrite_attempt += 1
+        rewrite_brief = _strategy_rewrite_brief(editorial_brief, result, rewrite_attempt)
+        print(
+            f"PIPELINE event=retry trigger=quality_gate_rewrite "
+            f"attempt={rewrite_attempt}/{MAX_STRATEGY_REWRITE_ATTEMPTS}"
+        )
         result = _run_pipeline(topic, article, rewrite_brief, post_type=post_type)
     result = _diagnose_result(result)
     if result.get("decision") != "PUBLISH":

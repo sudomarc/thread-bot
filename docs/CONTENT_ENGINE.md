@@ -112,6 +112,8 @@ Publishing still requires:
 - every relevant stress check passes
 - a non-empty draft
 
+When a valid draft returns `REWRITE`, the strategy runner performs up to two additional full evaluations using the previous gate failures as targeted editorial feedback. These retries do not change the publishing thresholds. If the result still does not meet every gate, the run fails closed and does not advance the strategy cursor.
+
 The final score remains:
 
 final_score = idea_score × 0.55 + quality_score × 0.45

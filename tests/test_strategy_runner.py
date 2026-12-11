@@ -306,6 +306,96 @@ class StrategyRunnerTests(unittest.TestCase):
                         {"strategy_cursor": 2},
                     )
 
+    def test_diagnose_rewrite_reports_exact_publish_gate_failures(self):
+        diagnosed = strategy_runner._diagnose_result({
+            "decision": "REWRITE",
+            "post_type": "ENGAGEMENT_QUESTION",
+            "top_pick": {"idea_score": 84.5, "core_claim": "A stronger question"},
+            "quality_score": 89.0,
+            "fact_confidence": 1.0,
+            "stress_test": {"all_pass": True},
+        })
+        self.assertEqual(diagnosed["stage"], "final_decision")
+        self.assertTrue(diagnosed["recoverable"])
+        self.assertIn("idea_score=84.5/100 is below 85", diagnosed["rejection_reason"])
+        self.assertNotIn("quality_score", diagnosed["rejection_reason"])
+        self.assertNotIn("fact_confidence", diagnosed["rejection_reason"])
+
+    def test_generate_strategy_threads_retries_rewrite_until_publish(self):
+        first_rewrite = {
+            "decision": "REWRITE",
+            "post_type": "ENGAGEMENT_QUESTION",
+            "top_pick": {
+                "core_claim": "A question without a concrete choice",
+                "idea_score": 80.5,
+                "scores": {"replyability": 8, "specificity": 6, "conversation_quality": 8},
+            },
+            "draft": "What are you building?",
+            "quality_score": 84.0,
+            "fact_confidence": 1.0,
+            "stress_test": {"all_pass": True},
+        }
+        second_rewrite = {
+            "decision": "REWRITE",
+            "post_type": "ENGAGEMENT_QUESTION",
+            "top_pick": {
+                "core_claim": "A sharper but still under-threshold question",
+                "idea_score": 84.5,
+                "scores": {"replyability": 9, "specificity": 8, "conversation_quality": 9},
+            },
+            "draft": "Calibrated or raw?",
+            "quality_score": 89.0,
+            "fact_confidence": 1.0,
+            "stress_test": {"all_pass": True},
+        }
+        published = self._published()
+        articles = self._articles()
+        state = {
+            "strategy_cursor": 0,
+            "recent_post_titles": [],
+            "recent_relatable_topic_tags": [],
+            "recent_post_types": [],
+            "recent_engagement_patterns": [],
+        }
+        with patch.object(
+            strategy_runner, "_run_pipeline",
+            side_effect=[first_rewrite, second_rewrite, published],
+        ) as pipeline, patch.object(strategy_runner, "_write_pipeline_report"), redirect_stdout(io.StringIO()):
+            content, posts = strategy_runner.generate_strategy_threads(articles, state)
+
+        self.assertEqual(pipeline.call_count, 3)
+        self.assertIn("QUALITY-GATE REWRITE pass 1/2", pipeline.call_args_list[1].args[2])
+        self.assertIn("idea_score=80.5/100", pipeline.call_args_list[1].args[2])
+        self.assertIn("specificity=6/10", pipeline.call_args_list[1].args[2])
+        self.assertIn("Do not inflate numerical scores", pipeline.call_args_list[1].args[2])
+        self.assertIn("QUALITY-GATE REWRITE pass 2/2", pipeline.call_args_list[2].args[2])
+        self.assertIn("idea_score=84.5/100", pipeline.call_args_list[2].args[2])
+        self.assertEqual(posts[0]["decision"], "PUBLISH")
+        self.assertEqual(state["strategy_cursor"], 1)
+        self.assertEqual(content, "body")
+
+    def test_generate_strategy_threads_fails_closed_after_rewrite_budget(self):
+        rewrite = {
+            "decision": "REWRITE",
+            "post_type": "ENGAGEMENT_QUESTION",
+            "top_pick": {"idea_score": 84.5, "core_claim": "Still not good enough"},
+            "draft": "Not publishable",
+            "quality_score": 89.0,
+            "fact_confidence": 1.0,
+            "stress_test": {"all_pass": True},
+        }
+        state = {"strategy_cursor": 0}
+        with patch.object(strategy_runner, "_run_pipeline", return_value=rewrite) as pipeline, \
+             patch.object(strategy_runner, "PIPELINE_REPORT_PATH", "/tmp/thread-bot-rewrite-budget-report.txt"):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                r"Content pipeline decision: REWRITE stage=final_decision reason=.*idea_score=84\.5/100 is below 85",
+            ):
+                strategy_runner.generate_strategy_threads(self._articles(), state)
+
+        self.assertEqual(pipeline.call_count, 1 + strategy_runner.MAX_STRATEGY_REWRITE_ATTEMPTS)
+        self.assertEqual(state["strategy_cursor"], 0)
+
     def test_generate_strategy_threads_runs_typed_pipeline_and_tracks_state(self):
         articles = [{
             "category": "gaming",
