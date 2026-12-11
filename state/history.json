@@ -7,7 +7,6 @@
     "untested_backups",
     "own_phishing_test",
     "relatable_tag",
-    "patch_notes_hope",
     "ai_hype_fatigue",
     "group_chat_explainer",
     "doomscroll_news",
@@ -21,10 +20,10 @@
     "password_hypocrisy",
     "imposter_syndrome",
     "cert_vs_reality",
-    "one_person_team"
+    "one_person_team",
+    "patch_notes_hope"
   ],
   "recent_post_titles": [
-    "India balances China and Russia within BRICS",
     "Four detained after army armoury weapons vanish",
     "When your group chat turns into a tech news flash",
     "Refreshing the feed for the umpteenth time",
@@ -83,7 +82,8 @@
     "The real breakthrough of pulumi-xyz 1.0.0a1793128350 isn't managing xyz resources—it's that AI can now generate production-ready Pulumi configs from a single prompt, flipping the builder archetype entirely",
     "The AI gold rush is being built in closets, not skyscrapers.",
     "Should AI systems be held legally liable for transport accidents, shifting blame from ministers to the technology itself?",
-    "Researchers will upload sensitive actograms to a random AI web tool before they `pip install trace-digitiser` and learn to set axis bounds manually."
+    "Researchers will upload sensitive actograms to a random AI web tool before they `pip install trace-digitiser` and learn to set axis bounds manually.",
+    "verdicts over seeds with confidence intervals looks like rigor but might just be statistical theater for noisy GPUs"
   ],
   "seen_article_urls": [
     "https://torrentfreak.com/take-two-expands-gta-6-leak-hunt-with-dmca-subpoenas/",
@@ -272,13 +272,14 @@
     "https://pypi.org/project/pulumi-xyz/1.0.0a1793128350",
     "https://biztoc.com/x/7a058f165b24d5d7",
     "https://www.dw.com/en/spain-transport-minister-offers-resignation-in-wake-of-train-accident/a-79848097",
-    "https://pypi.org/project/trace-digitiser/2.1.0"
+    "https://pypi.org/project/trace-digitiser/2.1.0",
+    "https://pypi.org/project/runlab-client/0.4.10"
   ],
-  "last_run_at": "2026-11-15T21:09:20.466637+00:00",
+  "last_run_at": "2026-12-11T22:55:48.991490+00:00",
   "schema_version": 2,
-  "strategy_cursor": 16,
-  "strategy_last_format": "opinion_observation",
-  "strategy_last_run_at": "2026-11-15T21:09:20.466308+00:00",
+  "strategy_cursor": 17,
+  "strategy_last_format": "question",
+  "strategy_last_run_at": "2026-12-11T22:55:48.991332+00:00",
   "strategy_targets": {
     "views": "20,000-30,000 / 30 days",
     "spectators": "12,000+ / 30 days",
@@ -288,9 +289,9 @@
   },
   "last_pipeline_decision": "PUBLISH",
   "last_pipeline_scores": {
-    "idea_score": 86.5,
-    "quality_score": 86.0,
-    "final_score": 86.3,
+    "idea_score": 85.5,
+    "quality_score": 89.0,
+    "final_score": 87.1,
     "fact_confidence": 1.0
   },
   "recent_content_topics": [
@@ -308,7 +309,8 @@
     "pulumi-xyz 1.0.0a1793128350",
     "Bay Area draws nearly half of AI office demand, with San Francisco ‘back on top,’ VTS reports",
     "Spain transport minister offers resignation in wake of train accident",
-    "trace-digitiser 2.1.0"
+    "trace-digitiser 2.1.0",
+    "runlab-client 0.4.10"
   ],
   "strategy_mix": {
     "builder_experience": 8,
@@ -326,7 +328,8 @@
     "OPINION",
     "OPINION",
     "OPINION",
-    "OPINION"
+    "OPINION",
+    "ENGAGEMENT_QUESTION"
   ],
   "recent_engagement_patterns": [
     "RECOGNITION_HUMOR",
@@ -336,8 +339,9 @@
     "POSITION",
     "POSITION",
     "POSITION",
-    "POSITION"
+    "POSITION",
+    "PROJECT_SHARE"
   ],
-  "strategy_last_post_type": "OPINION",
-  "strategy_last_engagement_pattern": "POSITION"
+  "strategy_last_post_type": "ENGAGEMENT_QUESTION",
+  "strategy_last_engagement_pattern": "PROJECT_SHARE"
 }
