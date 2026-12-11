@@ -161,7 +161,7 @@ class StrategyRunnerTests(unittest.TestCase):
         self.assertIn("FACT CHECK RETRY", retry_kwargs["editorial_brief"])
 
     def test_run_pipeline_retries_empty_provider_output(self):
-        first_error = RuntimeError("OpenRouter returned empty content")
+        first_error = RuntimeError("Nvidia NIM returned empty content")
         expected = {"decision": "PUBLISH"}
         with patch.object(strategy_runner, "evaluate_topic", side_effect=[first_error, expected]) as evaluator:
             result = strategy_runner._run_pipeline("Topic", {"title": "Story"}, "Format: opinion.")
@@ -171,24 +171,24 @@ class StrategyRunnerTests(unittest.TestCase):
         self.assertIn("PROVIDER OUTPUT RETRY", retry_brief)
         self.assertIn("no usable text", retry_brief)
 
-    def test_run_pipeline_uses_plain_openrouter_on_empty_provider_retry(self):
+    def test_run_pipeline_uses_plain_nvidia_on_empty_provider_retry(self):
         expected = {"decision": "PUBLISH"}
         captured = []
 
         def fake_evaluate(topic, sources, chat, editorial_brief="", post_type=None):
             captured.append(chat)
             if len(captured) == 1:
-                raise RuntimeError("OpenRouter returned empty content")
+                raise RuntimeError("Nvidia NIM returned empty content")
             return expected
 
         with patch.object(strategy_runner, "evaluate_topic", side_effect=fake_evaluate):
             result = strategy_runner._run_pipeline("Topic", {"title": "Story"})
         self.assertEqual(result, expected)
-        self.assertIs(captured[0]._provider, strategy_runner.bot.openrouter_chat_json)
-        self.assertIs(captured[1]._provider, strategy_runner._retry_openrouter_chat)
+        self.assertIs(captured[0]._provider, strategy_runner.bot.nvidia_chat_json)
+        self.assertIs(captured[1]._provider, strategy_runner._retry_nvidia_chat)
 
     def test_retryable_provider_error_includes_no_choices(self):
-        error = RuntimeError("OpenRouter returned no choices: unknown error")
+        error = RuntimeError("Nvidia NIM returned no choices: unknown error")
         self.assertTrue(strategy_runner._is_retryable_provider_error(error))
 
     def test_angle_retry_brief_demands_material_diversity(self):
@@ -201,7 +201,7 @@ class StrategyRunnerTests(unittest.TestCase):
 
     def test_run_pipeline_does_not_mask_original_validation_failure_when_retry_hits_provider_error(self):
         first_error = content_engine.PipelineError("Angles are repetitive; need at least 8 materially distinct angles")
-        provider_error = RuntimeError("OpenRouter HTTP 429: rate limit")
+        provider_error = RuntimeError("Nvidia NIM HTTP 429: rate limit")
         with patch.object(strategy_runner, "evaluate_topic", side_effect=[first_error, provider_error]) as evaluator:
             with self.assertRaises(content_engine.PipelineError) as raised:
                 strategy_runner._run_pipeline("Topic", {"title": "Story"}, "Format: opinion.")
@@ -351,7 +351,7 @@ class StrategyRunnerTests(unittest.TestCase):
                 "claims": [],
             }),
         ]
-        with patch.object(strategy_runner.bot, "openrouter_chat", side_effect=responses):
+        with patch.object(strategy_runner.bot, "nvidia_chat", side_effect=responses):
             with patch.object(strategy_runner, "PIPELINE_REPORT_PATH", "/tmp/thread-bot-evaluation.txt"):
                 content, posts = strategy_runner.generate_strategy_threads(articles, state)
         self.assertIn("AI-powered NPC", content)
