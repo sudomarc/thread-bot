@@ -78,7 +78,7 @@ Current-news posts remain source-grounded. Relatable posts use the existing cura
 - Preserves Unicode and writes state atomically.
 - Treats Gmail and image generation as non-fatal enrichment channels.
 - NVIDIA NIM requests use a 10-second connection timeout and a 180-second response timeout; every configured model receives one delayed retry on transport failures before the chain advances.
-- The scheduled strategy pipeline is now gated by factuality, idea quality, draft quality, and stress-test results.
+- The scheduled strategy pipeline is gated by factuality, idea quality, draft quality, and stress-test results. A valid but non-publishable `REWRITE` result receives up to two additional targeted evaluations; thresholds are never relaxed and the strategy cursor advances only after `PUBLISH`.
 
 ## Required secrets
 
