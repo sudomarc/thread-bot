@@ -19,12 +19,12 @@ import requests
 
 NEWS_API_KEY = os.environ.get("NEWS_API_KEY", "").strip()
 NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "").strip()
-NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct").strip() or "meta/llama-3.3-70b-instruct"
+NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", "z-ai/glm-5.3-flash").strip() or "z-ai/glm-5.3-flash"
 NVIDIA_FALLBACK_MODELS = tuple(
     model.strip()
     for model in os.environ.get(
         "NVIDIA_FALLBACK_MODELS",
-        "meta/llama-3.1-8b-instruct",
+        "openai/gpt-oss-20b",
     ).split(",")
     if model.strip()
 )
