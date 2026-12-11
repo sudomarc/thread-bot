@@ -8,7 +8,7 @@ All notable changes to Thread Bot are documented here.
 - Replaced the retired NVIDIA NIM fallback, stopped cycling through models on shared authentication/account errors, and bounded transport retries to one request per model plus one primary retry.
 - Passed the documented `NVIDIA_MODEL` and `NVIDIA_FALLBACK_MODELS` Actions variables into the strategy job, with safe defaults.
 
-- Nvidia NIM fallback `openai/gpt-oss-20b` reached end of life (HTTP 410); default fallback is now `openai/gpt-oss-120b`, and the primary model gets one extra transport retry before fallback.
+- An earlier fix replaced the retired `openai/gpt-oss-20b` fallback with `openai/gpt-oss-120b`; that fallback was subsequently retired too, prompting the updated NVIDIA catalog fallback documented above.
 - Strategy posts hardcoded `SOURCE: NEWS 1`, so the first fetched article was recorded as used and reported in `latest_sources.txt` instead of the article the pipeline actually selected. The real story stayed eligible for reuse on the next run.
 - Relatable topic rotation never advanced in strategy mode, so every humor/question slot reused the same topic; once all topics were used it also restarted at the first one instead of the least recently used.
 - `save_state` deduplicated `recent_post_types` and `recent_engagement_patterns`, erasing the repeat history the diversity fields exist to record, and kept the oldest occurrence of set-like history so re-used titles/URLs aged out early.
