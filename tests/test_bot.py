@@ -37,15 +37,23 @@ class BotUnitTests(unittest.TestCase):
             "nvidia/nemotron-3.5-super-vl-120b-a12b",
         )
 
-    def test_nvidia_chat_fails_fast_for_authentication_errors(self):
-        unauthorized = MagicMock(status_code=401, text='{"error":{"message":"unauthorized"}}')
-        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
-             patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
-             patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("fallback-one", "fallback-two")), \
-             patch.object(bot, "request_with_retries", return_value=unauthorized) as mocked:
-            with self.assertRaisesRegex(RuntimeError, "verify NVIDIA_API_KEY"):
-                bot.nvidia_chat_json("prompt")
-        self.assertEqual(mocked.call_count, 1)
+    def test_nvidia_chat_fails_fast_for_authentication_and_billing_errors(self):
+        for status_code, expected_message in (
+            (401, "verify NVIDIA_API_KEY"),
+            (402, "credits"),
+        ):
+            with self.subTest(status_code=status_code):
+                failure = MagicMock(
+                    status_code=status_code,
+                    text='{"error":{"message":"account error"}}',
+                )
+                with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+                     patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
+                     patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("fallback-one", "fallback-two")), \
+                     patch.object(bot, "request_with_retries", return_value=failure) as mocked:
+                    with self.assertRaisesRegex(RuntimeError, expected_message):
+                        bot.nvidia_chat_json("prompt")
+                self.assertEqual(mocked.call_count, 1)
 
     def test_nvidia_chat_falls_back_when_primary_model_is_retired(self):
         retired = MagicMock(status_code=410, text='{"detail":"model has reached end of life"}')
