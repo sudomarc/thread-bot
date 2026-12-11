@@ -18,6 +18,7 @@ class BotUnitTests(unittest.TestCase):
         self.assertEqual(mocked.call_args.args[1], "https://integrate.api.nvidia.com/v1/chat/completions")
         self.assertEqual(sent_payload["response_format"], {"type": "json_object"})
         self.assertEqual(sent_payload["temperature"], 0.4)
+        self.assertFalse(sent_payload["stream"])
         self.assertEqual(mocked.call_args.kwargs["retries"], 1)
 
     def test_nvidia_chat_plain_mode_omits_response_format(self):
