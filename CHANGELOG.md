@@ -5,6 +5,8 @@ All notable changes to Thread Bot are documented here.
 ## [Unreleased]
 
 ### Fixed
+- The NIM client now explicitly requests non-streaming JSON, limits each model to one HTTP attempt before the existing delayed primary retry/failover, and stops immediately on shared authentication/billing errors (401/402).
+- The strategy Actions job now forwards the documented `NVIDIA_MODEL` and `NVIDIA_FALLBACK_MODELS` variables with defaults matching the README.
 - Nvidia NIM fallbacks `openai/gpt-oss-20b` and `openai/gpt-oss-120b` reached end of life (HTTP 410, absent from the live /v1/models endpoint); default fallback is now `minimaxai/minimax-m3.1-flash` (verified present on /v1/models), and the primary model gets one extra transport retry after a 20s backoff before fallback.
 - Strategy posts hardcoded `SOURCE: NEWS 1`, so the first fetched article was recorded as used and reported in `latest_sources.txt` instead of the article the pipeline actually selected. The real story stayed eligible for reuse on the next run.
 - Relatable topic rotation never advanced in strategy mode, so every humor/question slot reused the same topic; once all topics were used it also restarted at the first one instead of the least recently used.

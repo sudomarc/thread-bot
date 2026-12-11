@@ -115,6 +115,8 @@ The strategy workflow runs the 30-day editorial sequence on five UTC slots per w
 
 GitHub Actions uses current Node 24-compatible action releases (`checkout@v7`, `setup-python@v7`, `upload-artifact@v7`). Tests run before the bot. Generated state is committed only after a successful run.
 
+The strategy job forwards the optional repository Actions variables `NVIDIA_MODEL` and `NVIDIA_FALLBACK_MODELS`; when unset, it uses the defaults listed above.
+
 ## State files
 
 `state/history.json` is the persistent deduplication, strategy, post-type diversity, and optional performance-feedback state. `state/latest_threads.txt` contains the publishable text. `state/latest_sources.txt` contains the sources actually used. `state/latest_content_evaluation.txt` contains the content-engine audit: facts, angles, scores, stress tests, and final decision. The workflow should archive the evaluation file together with the other state outputs.
