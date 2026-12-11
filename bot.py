@@ -24,7 +24,7 @@ NVIDIA_FALLBACK_MODELS = tuple(
     model.strip()
     for model in os.environ.get(
         "NVIDIA_FALLBACK_MODELS",
-        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
     ).split(",")
     if model.strip()
 )
@@ -411,7 +411,15 @@ def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
     last_error = None
     for index, model in enumerate(models):
         try:
-            response = _nvidia_request(prompt, timeout, effective_temperature, json_mode, model=model)
+            try:
+                response = _nvidia_request(prompt, timeout, effective_temperature, json_mode, model=model)
+            except RuntimeError:
+                if index != 0:
+                    raise
+                # One extra transport attempt on the primary before falling
+                # back: a transient connection drop should not burn the chain.
+                print(f"Nvidia NIM model={model} transport failure; retrying primary once.")
+                response = _nvidia_request(prompt, timeout, effective_temperature, json_mode, model=model)
         except RuntimeError as error:
             last_error = RuntimeError(f"Nvidia NIM transport failure model={model}: {error}")
             if index + 1 < len(models):
