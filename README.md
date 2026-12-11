@@ -104,11 +104,19 @@ Optional:
 |---|---:|---|
 | `IMAGE_POST_COUNT` | `0` | Optional AI images for the base bot |
 | `ENABLE_LLM_SCORING` | `false` | Legacy base-bot optional scorer; scheduled strategy scoring is now always part of the content pipeline |
-| `NVIDIA_MODEL` | `z-ai/glm-5.3-flash` | Nvidia NIM model used for LLM generation |
-| `NVIDIA_FALLBACK_MODELS` | `minimaxai/minimax-m3.1-flash` | Comma-separated Nvidia NIM fallback models (verify ids on GET /v1/models, not the web catalogue) |
 | `HF_IMAGE_MODEL` | `black-forest-labs/FLUX.1-schnell` | Hugging Face image model used when `HF_TOKEN` is configured |
 
 `TOTAL_POSTS` is intentionally fixed to `1` by the strategy workflow. The base `bot.py` remains capable of multi-post generation for compatibility/local use.
+
+### NVIDIA NIM model chain
+
+The scheduled GitHub Actions workflow uses this fixed model order:
+
+1. Primary: `nvidia/nemotron-3-ultra-550b-a55b`
+2. Fallback: `nvidia/nemotron-3.5-super-vl-120b-a12b`
+3. Fallback: `nvidia/nemotron-3.5-lightning-30b-a3b`
+
+The workflow passes these identifiers explicitly, so older repository Actions variables cannot override the selected chain. Local runs can still override `NVIDIA_MODEL` and `NVIDIA_FALLBACK_MODELS` through environment variables.
 
 ## Workflow behavior
 
@@ -116,7 +124,7 @@ The strategy workflow runs the 30-day editorial sequence on five UTC slots per w
 
 GitHub Actions uses current Node 24-compatible action releases (`checkout@v7`, `setup-python@v7`, `upload-artifact@v7`). Tests run before the bot. Generated state is committed only after a successful run.
 
-The strategy job forwards the optional repository Actions variables `NVIDIA_MODEL` and `NVIDIA_FALLBACK_MODELS`; when unset, it uses the defaults listed above.
+The strategy job passes the fixed NVIDIA NIM model chain listed above. Changes to the production model order must update the workflow, `bot.py` defaults, tests, and this documentation together.
 
 ## State files
 

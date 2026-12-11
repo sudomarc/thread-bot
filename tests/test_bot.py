@@ -38,10 +38,37 @@ class BotUnitTests(unittest.TestCase):
         self.assertNotIn("response_format", sent_payload)
         self.assertEqual(sent_payload["temperature"], 0.85)
 
-    def test_default_nvidia_fallback_uses_v1_models_verified_id(self):
+    def test_default_nvidia_model_chain_uses_requested_nemotron_models(self):
         self.assertEqual(
-            bot.DEFAULT_NVIDIA_FALLBACK_MODEL,
-            "minimaxai/minimax-m3.1-flash",
+            bot.DEFAULT_NVIDIA_MODEL,
+            "nvidia/nemotron-3-ultra-550b-a55b",
+        )
+        self.assertEqual(
+            bot.DEFAULT_NVIDIA_FALLBACK_MODELS,
+            (
+                "nvidia/nemotron-3.5-super-vl-120b-a12b",
+                "nvidia/nemotron-3.5-lightning-30b-a3b",
+            ),
+        )
+
+    def test_nvidia_chat_uses_requested_nemotron_chain_in_order(self):
+        retired = MagicMock(status_code=410, text="model unavailable")
+        accepted = MagicMock(status_code=200)
+        accepted.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
+        expected_models = (
+            "nvidia/nemotron-3-ultra-550b-a55b",
+            "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+        )
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", bot.DEFAULT_NVIDIA_MODEL), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", bot.DEFAULT_NVIDIA_FALLBACK_MODELS), \
+             patch.object(bot, "request_with_retries", side_effect=[retired, retired, accepted]) as mocked:
+            result = bot.nvidia_chat_json("prompt")
+        self.assertEqual(result, '{"ok": true}')
+        self.assertEqual(
+            tuple(call.kwargs["json"]["model"] for call in mocked.call_args_list),
+            expected_models,
         )
 
     def test_nvidia_chat_fails_fast_for_authentication_and_billing_errors(self):
@@ -353,8 +380,10 @@ SOURCE: NEWS 3
         self.assertIn("test:\n    # Every pull request and main push must execute the repository verification.", workflow)
         self.assertNotIn("if: github.event_name != 'push' || contains(github.event.head_commit.message, '[run-bot]')", workflow)
         self.assertIn("if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-bot]'))", workflow)
-        self.assertIn("NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL || 'z-ai/glm-5.3-flash' }}", workflow)
-        self.assertIn("NVIDIA_FALLBACK_MODELS: ${{ vars.NVIDIA_FALLBACK_MODELS || 'minimaxai/minimax-m3.1-flash' }}", workflow)
+        self.assertIn("NVIDIA_MODEL: nvidia/nemotron-3-ultra-550b-a55b", workflow)
+        self.assertIn("NVIDIA_FALLBACK_MODELS: nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia/nemotron-3.5-lightning-30b-a3b", workflow)
+        self.assertNotIn("vars.NVIDIA_MODEL", workflow)
+        self.assertNotIn("vars.NVIDIA_FALLBACK_MODELS", workflow)
         self.assertIn("group: thread-bot-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}", workflow)
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
 

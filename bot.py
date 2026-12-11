@@ -19,13 +19,17 @@ import requests
 
 NEWS_API_KEY = os.environ.get("NEWS_API_KEY", "").strip()
 NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "").strip()
-NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", "z-ai/glm-5.3-flash").strip() or "z-ai/glm-5.3-flash"
-DEFAULT_NVIDIA_FALLBACK_MODEL = "minimaxai/minimax-m3.1-flash"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+DEFAULT_NVIDIA_FALLBACK_MODELS = (
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+)
+NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", DEFAULT_NVIDIA_MODEL).strip() or DEFAULT_NVIDIA_MODEL
 NVIDIA_FALLBACK_MODELS = tuple(
     model.strip()
     for model in os.environ.get(
         "NVIDIA_FALLBACK_MODELS",
-        DEFAULT_NVIDIA_FALLBACK_MODEL,
+        ",".join(DEFAULT_NVIDIA_FALLBACK_MODELS),
     ).split(",")
     if model.strip()
 )
