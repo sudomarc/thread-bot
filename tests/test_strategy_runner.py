@@ -80,6 +80,16 @@ class StrategyRunnerTests(unittest.TestCase):
         self.assertIn("should hit harder than the opening", brief)
         self.assertIn("Do not use a generic call to action", brief)
 
+    def test_editorial_brief_carries_creator_style_guide(self):
+        recipe = strategy_runner.STRATEGY_POSTS[0]
+        brief = strategy_runner._editorial_brief_from_slot(recipe, None)
+        self.assertIn("Creator voice (trained on the account's own top posts)", brief)
+        self.assertIn("Name the specific tool, version, or device", brief)
+        self.assertIn("no hashtags", brief)
+        self.assertIn("never ask for", brief)
+        self.assertIn("credentials, tokens, or .env files", brief)
+        self.assertIn("news claims need a checked source", brief)
+
     def test_builder_brief_requires_source_supported_first_person(self):
         recipe = next(item for item in strategy_runner.STRATEGY_POSTS if item[0] == "builder_experience")
         brief = strategy_runner._editorial_brief_from_slot(recipe, None)
