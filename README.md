@@ -77,6 +77,7 @@ Current-news posts remain source-grounded. Relatable posts use the existing cura
 - Rejects duplicate titles and exact repeats from recent history.
 - Preserves Unicode and writes state atomically.
 - Treats Gmail and image generation as non-fatal enrichment channels.
+- NVIDIA NIM requests use a 10-second connection timeout and a 180-second response timeout; every configured model receives one delayed retry on transport failures before the chain advances.
 - The scheduled strategy pipeline is now gated by factuality, idea quality, draft quality, and stress-test results.
 
 ## Required secrets

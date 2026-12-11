@@ -49,8 +49,12 @@ MAX_GENERATION_ATTEMPTS = 3
 NEWS_MAX_AGE_HOURS = 72
 REQUEST_USER_AGENT = "thread-bot/2.1 (+https://github.com/sudomarc/thread-bot)"
 RETRYABLE_HTTP = {408, 409, 425, 429, 500, 502, 503, 504}
-# Pause before retrying the primary after a transport failure: immediate
-# retries right after a rejected attempt look like rate limiting upstream.
+# NVIDIA NIM can take over a minute to start/finish long structured responses.
+# Bound connection establishment separately from response generation and retry
+# each configured model once after a transport failure.
+NVIDIA_CONNECT_TIMEOUT_SECONDS = 10
+NVIDIA_DEFAULT_READ_TIMEOUT_SECONDS = 180
+NVIDIA_TRANSPORT_ATTEMPTS = 2
 NVIDIA_TRANSPORT_BACKOFF_SECONDS = 20
 TRACKING_QUERY_KEYS = {"fbclid", "gclid", "mc_cid", "mc_eid"}
 
@@ -387,13 +391,11 @@ def _nvidia_request(prompt, timeout, temperature, use_json_mode, model=None):
     }
     if use_json_mode:
         payload["response_format"] = {"type": "json_object"}
-    # Try each model once; nvidia_chat owns the delayed primary retry and model failover.
-    # Avoid multiplying the transport retry budget across every configured model.
     return request_with_retries(
         "POST",
         f"{NVIDIA_BASE_URL}/chat/completions",
         retries=1,
-        timeout=timeout,
+        timeout=(NVIDIA_CONNECT_TIMEOUT_SECONDS, timeout),
         retryable_statuses=set(),
         headers={
             "Authorization": f"Bearer {NVIDIA_API_KEY}",
@@ -404,7 +406,29 @@ def _nvidia_request(prompt, timeout, temperature, use_json_mode, model=None):
     )
 
 
-def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
+def _nvidia_request_with_transport_retry(prompt, timeout, temperature, use_json_mode, model):
+    """Retry transient transport failures once for every model in the failover chain."""
+    last_error = None
+    for attempt in range(1, NVIDIA_TRANSPORT_ATTEMPTS + 1):
+        try:
+            return _nvidia_request(
+                prompt, timeout, temperature, use_json_mode, model=model
+            )
+        except RuntimeError as error:
+            last_error = error
+            if attempt >= NVIDIA_TRANSPORT_ATTEMPTS:
+                break
+            delay = NVIDIA_TRANSPORT_BACKOFF_SECONDS * attempt
+            print(
+                f"Nvidia NIM model={model} transport failure "
+                f"attempt={attempt}/{NVIDIA_TRANSPORT_ATTEMPTS}; "
+                f"retrying in {delay}s."
+            )
+            time.sleep(delay)
+    raise last_error or RuntimeError(f"Nvidia NIM transport failed model={model}")
+
+
+def nvidia_chat(prompt, timeout=NVIDIA_DEFAULT_READ_TIMEOUT_SECONDS, json_mode=False, temperature=None):
     if not NVIDIA_API_KEY:
         raise RuntimeError("NVIDIA_API_KEY is missing")
 
@@ -417,16 +441,9 @@ def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
     last_error = None
     for index, model in enumerate(models):
         try:
-            try:
-                response = _nvidia_request(prompt, timeout, effective_temperature, json_mode, model=model)
-            except RuntimeError:
-                if index != 0:
-                    raise
-                # One extra transport attempt on the primary before falling
-                # back: a transient connection drop should not burn the chain.
-                print(f"Nvidia NIM model={model} transport failure; backing off {NVIDIA_TRANSPORT_BACKOFF_SECONDS}s then retrying primary once.")
-                time.sleep(NVIDIA_TRANSPORT_BACKOFF_SECONDS)
-                response = _nvidia_request(prompt, timeout, effective_temperature, json_mode, model=model)
+            response = _nvidia_request_with_transport_retry(
+                prompt, timeout, effective_temperature, json_mode, model
+            )
         except RuntimeError as error:
             last_error = RuntimeError(f"Nvidia NIM transport failure model={model}: {error}")
             if index + 1 < len(models):
@@ -443,7 +460,9 @@ def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
             # once without response_format; the content_engine still validates JSON.
             print(f"Nvidia NIM model={model} rejected response_format=json_object; retrying without it.")
             try:
-                response = _nvidia_request(prompt, timeout, effective_temperature, False, model=model)
+                response = _nvidia_request_with_transport_retry(
+                    prompt, timeout, effective_temperature, False, model
+                )
             except RuntimeError as error:
                 last_error = RuntimeError(
                     f"Nvidia NIM transport failure during JSON-mode fallback model={model}: {error}"
@@ -526,7 +545,7 @@ def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
     raise last_error or RuntimeError("Nvidia NIM returned no usable content")
 
 
-def nvidia_chat_json(prompt, timeout=60):
+def nvidia_chat_json(prompt, timeout=NVIDIA_DEFAULT_READ_TIMEOUT_SECONDS):
     """Use for pipeline calls that require a strict JSON contract (content_engine)."""
     return nvidia_chat(prompt, timeout=timeout, json_mode=True)
 
