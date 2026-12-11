@@ -20,11 +20,12 @@ import requests
 NEWS_API_KEY = os.environ.get("NEWS_API_KEY", "").strip()
 NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "").strip()
 NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", "z-ai/glm-5.3-flash").strip() or "z-ai/glm-5.3-flash"
+DEFAULT_NVIDIA_FALLBACK_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 NVIDIA_FALLBACK_MODELS = tuple(
     model.strip()
     for model in os.environ.get(
         "NVIDIA_FALLBACK_MODELS",
-        "openai/gpt-oss-120b",
+        DEFAULT_NVIDIA_FALLBACK_MODEL,
     ).split(",")
     if model.strip()
 )
@@ -382,12 +383,12 @@ def _nvidia_request(prompt, timeout, temperature, use_json_mode, model=None):
     }
     if use_json_mode:
         payload["response_format"] = {"type": "json_object"}
-    # Let nvidia_chat own model failover. Do not burn four HTTP retries
-    # on a model-level 429/5xx before the fallback chain can run.
+    # Try each model once; nvidia_chat owns bounded primary retry and model failover.
+    # This avoids multiplying a long transport retry budget across every model.
     return request_with_retries(
         "POST",
         f"{NVIDIA_BASE_URL}/chat/completions",
-        retries=4,
+        retries=1,
         timeout=timeout,
         retryable_statuses=set(),
         headers={
@@ -449,6 +450,17 @@ def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
                     )
                     continue
                 raise last_error from error
+
+        if response.status_code in {401, 402, 403}:
+            guidance = {
+                401: "authentication failed; verify NVIDIA_API_KEY",
+                402: "account billing or credits issue; verify the NVIDIA account",
+                403: "access denied; verify NVIDIA_API_KEY permissions and model access",
+            }[response.status_code]
+            raise RuntimeError(
+                f"Nvidia NIM HTTP {response.status_code} model={model}: {guidance}. "
+                f"Provider response: {response.text[:200]}"
+            )
 
         if response.status_code >= 400:
             last_error = RuntimeError(
