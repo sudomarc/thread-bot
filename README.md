@@ -86,7 +86,7 @@ Settings → Secrets and variables → Actions → **Secrets**
 | Secret | Purpose |
 |---|---|
 | `NEWS_API_KEY` | Current news retrieval |
-| `OPENROUTER_API_KEY` | LLM generation |
+| `NVIDIA_API_KEY` | Nvidia NIM LLM generation |
 
 Optional:
 
@@ -103,6 +103,7 @@ Optional:
 |---|---:|---|
 | `IMAGE_POST_COUNT` | `0` | Optional AI images for the base bot |
 | `ENABLE_LLM_SCORING` | `false` | Legacy base-bot optional scorer; scheduled strategy scoring is now always part of the content pipeline |
+| `NVIDIA_MODEL` | `meta/llama-3.3-70b-instruct` | Nvidia NIM model used for LLM generation |
 | `HF_IMAGE_MODEL` | `black-forest-labs/FLUX.1-schnell` | Hugging Face image model used when `HF_TOKEN` is configured |
 
 `TOTAL_POSTS` is intentionally fixed to `1` by the strategy workflow. The base `bot.py` remains capable of multi-post generation for compatibility/local use.

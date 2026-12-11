@@ -473,11 +473,11 @@ def normalized_metrics(row: Mapping[str, Any]) -> dict[str, float]:
     }
 
 
-def run_llm_json(openrouter_chat: Callable[[str], str], prompt: str) -> Mapping[str, Any]:
+def run_llm_json(llm_chat: Callable[[str], str], prompt: str) -> Mapping[str, Any]:
     first_error = None
     for attempt in range(2):
         try:
-            raw = openrouter_chat(
+            raw = llm_chat(
                 prompt if attempt == 0 else
                 f"{prompt}\n\nCRITICAL OUTPUT RULE: Return ONLY one valid JSON object. No markdown, no explanation, no prose before or after the JSON."
             )
@@ -572,7 +572,7 @@ Opinions and predictions may be evidence-free only when labeled. Factual claims 
 def evaluate_topic(
     topic: str,
     sources: Sequence[Mapping[str, Any]],
-    openrouter_chat: Callable[[str], str],
+    llm_chat: Callable[[str], str],
     *,
     max_angles: int = 8,
     editorial_brief: str = "",
@@ -583,7 +583,7 @@ def evaluate_topic(
     normalized_type = _validate_post_type(post_type) if post_type is not None else None
     if fact_result_override is None:
         fact_result, claims = validate_fact_result(
-            run_llm_json(openrouter_chat, build_fact_prompt(topic, sources, retry=fact_check_retry))
+            run_llm_json(llm_chat, build_fact_prompt(topic, sources, retry=fact_check_retry))
         )
     else:
         fact_result, claims = validate_fact_result(fact_result_override)
@@ -592,7 +592,7 @@ def evaluate_topic(
         return {"topic": topic, "post_type": normalized_type, "editorial_brief": editorial_brief, "fact_status": fact_result, "fact_confidence": fact_confidence, "fact_gate": fact_reason, "angles": [], "decision": "REJECT"}
 
     angles = validate_angle_result(
-        run_llm_json(openrouter_chat, build_angle_prompt(topic, fact_result, sources, editorial_brief, normalized_type))
+        run_llm_json(llm_chat, build_angle_prompt(topic, fact_result, sources, editorial_brief, normalized_type))
     )[:max_angles]
     scored = []
     for angle in angles:
@@ -610,7 +610,7 @@ def evaluate_topic(
         return {"topic": topic, "post_type": normalized_type, "editorial_brief": editorial_brief, "fact_status": fact_result, "fact_confidence": fact_confidence, "fact_gate": fact_reason, "angles": scored, "decision": "REJECT"}
 
     draft = validate_draft_result(
-        run_llm_json(openrouter_chat, build_draft_prompt(top, fact_result, sources, editorial_brief, normalized_type)),
+        run_llm_json(llm_chat, build_draft_prompt(top, fact_result, sources, editorial_brief, normalized_type)),
         normalized_type,
     )
     quality = quality_score(draft["quality"]) if normalized_type is None else quality_score_for_type(normalized_type, draft["quality"])

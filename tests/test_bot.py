@@ -7,150 +7,151 @@ import bot
 
 
 class BotUnitTests(unittest.TestCase):
-    def test_openrouter_chat_json_mode_sends_response_format(self):
+    def test_nvidia_chat_json_mode_sends_response_format(self):
         mock_response = MagicMock(status_code=200)
         mock_response.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "request_with_retries", return_value=mock_response) as mocked:
-            result = bot.openrouter_chat_json("prompt")
+            result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         sent_payload = mocked.call_args.kwargs["json"]
+        self.assertEqual(mocked.call_args.args[1], "https://integrate.api.nvidia.com/v1/chat/completions")
         self.assertEqual(sent_payload["response_format"], {"type": "json_object"})
         self.assertEqual(sent_payload["temperature"], 0.4)
 
-    def test_openrouter_chat_plain_mode_omits_response_format(self):
+    def test_nvidia_chat_plain_mode_omits_response_format(self):
         mock_response = MagicMock(status_code=200)
         mock_response.json.return_value = {"choices": [{"message": {"content": "plain text"}}]}
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "request_with_retries", return_value=mock_response) as mocked:
-            bot.openrouter_chat("prompt")
+            bot.nvidia_chat("prompt")
         sent_payload = mocked.call_args.kwargs["json"]
         self.assertNotIn("response_format", sent_payload)
         self.assertEqual(sent_payload["temperature"], 0.85)
 
-    def test_openrouter_chat_json_mode_falls_back_on_400(self):
+    def test_nvidia_chat_json_mode_falls_back_on_400(self):
         rejected = MagicMock(status_code=400, text="response_format not supported")
         accepted = MagicMock(status_code=200)
         accepted.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "request_with_retries", side_effect=[rejected, accepted]) as mocked:
-            result = bot.openrouter_chat_json("prompt")
+            result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 2)
         self.assertNotIn("response_format", mocked.call_args_list[1].kwargs["json"])
 
-    def test_openrouter_chat_falls_back_when_primary_content_is_empty(self):
+    def test_nvidia_chat_falls_back_when_primary_content_is_empty(self):
         empty = MagicMock(status_code=200)
-        empty.json.return_value = {"model": "openrouter/free", "choices": [{"message": {"content": ""}}]}
+        empty.json.return_value = {"model": "meta/llama-3.3-70b-instruct", "choices": [{"message": {"content": ""}}]}
         accepted = MagicMock(status_code=200)
-        accepted.json.return_value = {"model": "google/gemma-4-31b-it:free", "choices": [{"message": {"content": '{"ok": true}'}}]}
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
-             patch.object(bot, "OPENROUTER_MODEL", "openrouter/free"), \
-             patch.object(bot, "OPENROUTER_FALLBACK_MODELS", ("google/gemma-4-31b-it:free",)), \
+        accepted.json.return_value = {"model": "meta/llama-3.1-8b-instruct", "choices": [{"message": {"content": '{"ok": true}'}}]}
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("meta/llama-3.1-8b-instruct",)), \
              patch.object(bot, "request_with_retries", side_effect=[empty, accepted]) as mocked:
-            result = bot.openrouter_chat_json("prompt")
+            result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 2)
-        self.assertEqual(mocked.call_args_list[0].kwargs["json"]["model"], "openrouter/free")
-        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "google/gemma-4-31b-it:free")
+        self.assertEqual(mocked.call_args_list[0].kwargs["json"]["model"], "meta/llama-3.3-70b-instruct")
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "meta/llama-3.1-8b-instruct")
 
-    def test_openrouter_chat_falls_back_on_primary_429_without_burning_http_retries(self):
+    def test_nvidia_chat_falls_back_on_primary_429_without_burning_http_retries(self):
         limited = MagicMock(status_code=429, text='{"error":{"message":"temporarily rate-limited"}}')
         accepted = MagicMock(status_code=200)
-        accepted.json.return_value = {"model": "nvidia/nemotron-3-super-120b-a12b:free", "choices": [{"message": {"content": '{"ok": true}'}}]}
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
-             patch.object(bot, "OPENROUTER_MODEL", "openrouter/free"), \
-             patch.object(bot, "OPENROUTER_FALLBACK_MODELS", (
-                 "google/gemma-4-31b-it:free",
-                 "nvidia/nemotron-3-super-120b-a12b:free",
+        accepted.json.return_value = {"model": "nvidia/llama-3.3-nemotron-super-49b-v1", "choices": [{"message": {"content": '{"ok": true}'}}]}
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
+                 "meta/llama-3.1-8b-instruct",
+                 "nvidia/llama-3.3-nemotron-super-49b-v1",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[limited, accepted]) as mocked:
-            result = bot.openrouter_chat_json("prompt")
+            result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 2)
         self.assertEqual(mocked.call_args_list[0].kwargs["retryable_statuses"], set())
-        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "google/gemma-4-31b-it:free")
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "meta/llama-3.1-8b-instruct")
 
-    def test_openrouter_chat_falls_back_after_transport_failure(self):
+    def test_nvidia_chat_falls_back_after_transport_failure(self):
         transport_error = RuntimeError(
-            "Request failed after 4 attempts: HTTPSConnectionPool(host='openrouter.ai')"
+            "Request failed after 4 attempts: HTTPSConnectionPool(host='integrate.api.nvidia.com')"
         )
         accepted = MagicMock(status_code=200)
         accepted.json.return_value = {
             "choices": [{"message": {"content": '{"ok": true}'}}]
         }
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
-             patch.object(bot, "OPENROUTER_MODEL", "openrouter/free"), \
-             patch.object(bot, "OPENROUTER_FALLBACK_MODELS", (
-                 "google/gemma-4-31b-it:free",
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
+                 "meta/llama-3.1-8b-instruct",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[transport_error, accepted]) as mocked:
-            result = bot.openrouter_chat_json("prompt")
+            result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 2)
         self.assertEqual(
             mocked.call_args_list[1].kwargs["json"]["model"],
-            "google/gemma-4-31b-it:free",
+            "meta/llama-3.1-8b-instruct",
         )
 
-    def test_openrouter_chat_falls_back_when_json_mode_compatibility_retry_has_transport_failure(self):
+    def test_nvidia_chat_falls_back_when_json_mode_compatibility_retry_has_transport_failure(self):
         rejected = MagicMock(status_code=400, text="response_format not supported")
         transport_error = RuntimeError(
-            "Request failed after 4 attempts: HTTPSConnectionPool(host='openrouter.ai')"
+            "Request failed after 4 attempts: HTTPSConnectionPool(host='integrate.api.nvidia.com')"
         )
         accepted = MagicMock(status_code=200)
         accepted.json.return_value = {
             "choices": [{"message": {"content": '{"ok": true}'}}]
         }
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
-             patch.object(bot, "OPENROUTER_MODEL", "openrouter/free"), \
-             patch.object(bot, "OPENROUTER_FALLBACK_MODELS", (
-                 "google/gemma-4-31b-it:free",
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
+                 "meta/llama-3.1-8b-instruct",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[rejected, transport_error, accepted]) as mocked:
-            result = bot.openrouter_chat_json("prompt")
+            result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 3)
         self.assertEqual(
             mocked.call_args_list[2].kwargs["json"]["model"],
-            "google/gemma-4-31b-it:free",
+            "meta/llama-3.1-8b-instruct",
         )
 
-    def test_openrouter_chat_falls_back_after_invalid_response_envelope(self):
+    def test_nvidia_chat_falls_back_after_invalid_response_envelope(self):
         malformed = MagicMock(status_code=200)
         malformed.json.side_effect = ValueError("invalid JSON")
         accepted = MagicMock(status_code=200)
         accepted.json.return_value = {
             "choices": [{"message": {"content": '{"ok": true}'}}]
         }
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
-             patch.object(bot, "OPENROUTER_MODEL", "openrouter/free"), \
-             patch.object(bot, "OPENROUTER_FALLBACK_MODELS", (
-                 "google/gemma-4-31b-it:free",
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
+                 "meta/llama-3.1-8b-instruct",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[malformed, accepted]) as mocked:
-            result = bot.openrouter_chat_json("prompt")
+            result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 2)
 
-    def test_openrouter_chat_skips_rate_limited_fallback_and_tries_next_model(self):
+    def test_nvidia_chat_skips_rate_limited_fallback_and_tries_next_model(self):
         empty = MagicMock(status_code=200)
-        empty.json.return_value = {"model": "openrouter/free", "choices": [{"message": {"content": ""}}]}
+        empty.json.return_value = {"model": "meta/llama-3.3-70b-instruct", "choices": [{"message": {"content": ""}}]}
         limited = MagicMock(status_code=429, text='{"error":{"message":"temporarily rate-limited"}}')
         accepted = MagicMock(status_code=200)
-        accepted.json.return_value = {"model": "nvidia/nemotron-3-super-120b-a12b:free", "choices": [{"message": {"content": '{"ok": true}'}}]}
-        with patch.object(bot, "OPENROUTER_API_KEY", "test-key"), \
-             patch.object(bot, "OPENROUTER_MODEL", "openrouter/free"), \
-             patch.object(bot, "OPENROUTER_FALLBACK_MODELS", (
-                 "google/gemma-4-31b-it:free",
-                 "nvidia/nemotron-3-super-120b-a12b:free",
+        accepted.json.return_value = {"model": "nvidia/llama-3.3-nemotron-super-49b-v1", "choices": [{"message": {"content": '{"ok": true}'}}]}
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
+                 "meta/llama-3.1-8b-instruct",
+                 "nvidia/llama-3.3-nemotron-super-49b-v1",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[empty, limited, accepted]) as mocked:
-            result = bot.openrouter_chat_json("prompt")
+            result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 3)
-        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "google/gemma-4-31b-it:free")
-        self.assertEqual(mocked.call_args_list[2].kwargs["json"]["model"], "nvidia/nemotron-3-super-120b-a12b:free")
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "meta/llama-3.1-8b-instruct")
+        self.assertEqual(mocked.call_args_list[2].kwargs["json"]["model"], "nvidia/llama-3.3-nemotron-super-49b-v1")
 
     def test_clean_text_preserves_unicode(self):
         text = bot.clean_text("Take-Two’s GTA 6 — c’est réel.\x00")

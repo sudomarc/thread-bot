@@ -202,7 +202,7 @@ def record_performance(state, data):
 
 def _is_retryable_provider_error(error):
     message = str(error).lower()
-    return "openrouter returned empty content" in message or "openrouter returned no choices" in message
+    return "nvidia nim returned empty content" in message or "nvidia nim returned no choices" in message
 
 
 def _provider_stage(prompt):
@@ -233,8 +233,8 @@ def _instrument_provider(provider, attempt):
     def call(prompt):
         stage = _provider_stage(prompt)
         print(
-            f"PIPELINE event=provider_request stage={stage} provider=openrouter "
-            f"model=openrouter/free attempt={attempt}"
+            f"PIPELINE event=provider_request stage={stage} provider=nvidia_nim "
+            f"model={bot.NVIDIA_MODEL} attempt={attempt}"
         )
         try:
             content = provider(prompt)
@@ -469,7 +469,7 @@ def _run_pipeline(topic, article, editorial_brief="", post_type=None):
     attempt = 1
     try:
         result = _evaluate_with_diagnostics(
-            topic, article, editorial_brief, bot.openrouter_chat_json, attempt=attempt, post_type=post_type
+            topic, article, editorial_brief, bot.nvidia_chat_json, attempt=attempt, post_type=post_type
         )
     except PipelineError as first_error:
         attempt = 2
@@ -485,7 +485,7 @@ def _run_pipeline(topic, article, editorial_brief="", post_type=None):
         try:
             result = _evaluate_with_diagnostics(
                 topic, article, retry_brief,
-                _retry_openrouter_chat if _is_retryable_provider_error(first_error) else bot.openrouter_chat_json,
+                _retry_nvidia_chat if _is_retryable_provider_error(first_error) else bot.nvidia_chat_json,
                 attempt=attempt, post_type=post_type,
             )
             # Let recoverable semantic rejections use the bounded decision-retry path.
@@ -513,7 +513,7 @@ def _run_pipeline(topic, article, editorial_brief="", post_type=None):
         )
         try:
             result = _evaluate_with_diagnostics(
-                topic, article, retry_brief, _retry_openrouter_chat, attempt=attempt, post_type=post_type
+                topic, article, retry_brief, _retry_nvidia_chat, attempt=attempt, post_type=post_type
             )
             # Let recoverable semantic rejections use the bounded decision-retry path.
         except Exception as retry_error:
@@ -556,7 +556,7 @@ def _run_pipeline(topic, article, editorial_brief="", post_type=None):
             topic,
             article,
             retry_brief,
-            bot.openrouter_chat_json,
+            bot.nvidia_chat_json,
             **retry_kwargs,
         )
         final_result = _diagnose_result(retried)
@@ -575,9 +575,9 @@ def _run_pipeline(topic, article, editorial_brief="", post_type=None):
         ) from retry_error
 
 
-def _retry_openrouter_chat(prompt):
+def _retry_nvidia_chat(prompt):
     """Retry JSON stages without provider-enforced JSON mode; content_engine still validates JSON."""
-    return bot.openrouter_chat(prompt, json_mode=False)
+    return bot.nvidia_chat(prompt, json_mode=False)
 
 
 def generate_strategy_threads(articles, state):
