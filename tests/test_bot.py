@@ -38,9 +38,9 @@ class BotUnitTests(unittest.TestCase):
 
     def test_nvidia_chat_fails_fast_for_authentication_errors(self):
         unauthorized = MagicMock(status_code=401, text='{"error":{"message":"unauthorized"}}')
-        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \\
-             patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \\
-             patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("fallback-one", "fallback-two")), \\
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("fallback-one", "fallback-two")), \
              patch.object(bot, "request_with_retries", return_value=unauthorized) as mocked:
             with self.assertRaisesRegex(RuntimeError, "verify NVIDIA_API_KEY"):
                 bot.nvidia_chat_json("prompt")
@@ -50,9 +50,9 @@ class BotUnitTests(unittest.TestCase):
         retired = MagicMock(status_code=410, text='{"detail":"model has reached end of life"}')
         accepted = MagicMock(status_code=200)
         accepted.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
-        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \\
-             patch.object(bot, "NVIDIA_MODEL", "nvidia/retired-model"), \\
-             patch.object(bot, "NVIDIA_FALLBACK_MODELS", (bot.DEFAULT_NVIDIA_FALLBACK_MODEL,)), \\
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "nvidia/retired-model"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", (bot.DEFAULT_NVIDIA_FALLBACK_MODEL,)), \
              patch.object(bot, "request_with_retries", side_effect=[retired, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
