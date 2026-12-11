@@ -18,16 +18,17 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import requests
 
 NEWS_API_KEY = os.environ.get("NEWS_API_KEY", "").strip()
-OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
-OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openrouter/free").strip() or "openrouter/free"
-OPENROUTER_FALLBACK_MODELS = tuple(
+NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "").strip()
+NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct").strip() or "meta/llama-3.3-70b-instruct"
+NVIDIA_FALLBACK_MODELS = tuple(
     model.strip()
     for model in os.environ.get(
-        "OPENROUTER_FALLBACK_MODELS",
-        "google/gemma-4-31b-it:free,nvidia/nemotron-3-super-120b-a12b:free",
+        "NVIDIA_FALLBACK_MODELS",
+        "meta/llama-3.1-8b-instruct",
     ).split(",")
     if model.strip()
 )
+NVIDIA_BASE_URL = os.environ.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").strip().rstrip("/")
 GMAIL_USER = os.environ.get("GMAIL_USER", "").strip()
 GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
 TO_EMAIL = os.environ.get("RECIPIENT_EMAIL", "").strip()
@@ -227,7 +228,7 @@ def request_with_retries(method, url, *, retries=3, timeout=20, retryable_status
 
 
 def validate_runtime_config():
-    missing = [name for name, value in (("NEWS_API_KEY", NEWS_API_KEY), ("OPENROUTER_API_KEY", OPENROUTER_API_KEY)) if not value]
+    missing = [name for name, value in (("NEWS_API_KEY", NEWS_API_KEY), ("NVIDIA_API_KEY", NVIDIA_API_KEY)) if not value]
     if missing:
         raise RuntimeError("Missing required environment variables: " + ", ".join(missing))
 
@@ -373,52 +374,50 @@ RELATABLE TOPIC IDEAS:
 """
 
 
-def _openrouter_request(prompt, timeout, temperature, use_json_mode, model=None):
+def _nvidia_request(prompt, timeout, temperature, use_json_mode, model=None):
     payload = {
-        "model": model or OPENROUTER_MODEL,
+        "model": model or NVIDIA_MODEL,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": temperature,
     }
     if use_json_mode:
         payload["response_format"] = {"type": "json_object"}
-    # Let openrouter_chat own model failover. Do not burn four HTTP retries
+    # Let nvidia_chat own model failover. Do not burn four HTTP retries
     # on a model-level 429/5xx before the fallback chain can run.
     return request_with_retries(
         "POST",
-        "https://openrouter.ai/api/v1/chat/completions",
+        f"{NVIDIA_BASE_URL}/chat/completions",
         retries=4,
         timeout=timeout,
         retryable_statuses=set(),
         headers={
-            "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+            "Authorization": f"Bearer {NVIDIA_API_KEY}",
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://github.com/sudomarc/thread-bot",
-            "X-Title": "Thread Bot",
         },
         json=payload,
     )
 
 
-def openrouter_chat(prompt, timeout=60, json_mode=False, temperature=None):
-    if not OPENROUTER_API_KEY:
-        raise RuntimeError("OPENROUTER_API_KEY is missing")
+def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
+    if not NVIDIA_API_KEY:
+        raise RuntimeError("NVIDIA_API_KEY is missing")
 
     effective_temperature = temperature if temperature is not None else (0.4 if json_mode else 0.85)
     models = []
-    for model in (OPENROUTER_MODEL, *OPENROUTER_FALLBACK_MODELS):
+    for model in (NVIDIA_MODEL, *NVIDIA_FALLBACK_MODELS):
         if model and model not in models:
             models.append(model)
 
     last_error = None
     for index, model in enumerate(models):
         try:
-            response = _openrouter_request(prompt, timeout, effective_temperature, json_mode, model=model)
+            response = _nvidia_request(prompt, timeout, effective_temperature, json_mode, model=model)
         except RuntimeError as error:
-            last_error = RuntimeError(f"OpenRouter transport failure model={model}: {error}")
+            last_error = RuntimeError(f"Nvidia NIM transport failure model={model}: {error}")
             if index + 1 < len(models):
                 next_model = models[index + 1]
                 print(
-                    f"OpenRouter model={model} failed at transport layer; "
+                    f"Nvidia NIM model={model} failed at transport layer; "
                     f"trying fallback model={next_model}."
                 )
                 continue
@@ -427,17 +426,17 @@ def openrouter_chat(prompt, timeout=60, json_mode=False, temperature=None):
             # Some routed models reject response_format=json_object even though
             # the router itself supports structured output. Retry this model
             # once without response_format; the content_engine still validates JSON.
-            print(f"OpenRouter model={model} rejected response_format=json_object; retrying without it.")
+            print(f"Nvidia NIM model={model} rejected response_format=json_object; retrying without it.")
             try:
-                response = _openrouter_request(prompt, timeout, effective_temperature, False, model=model)
+                response = _nvidia_request(prompt, timeout, effective_temperature, False, model=model)
             except RuntimeError as error:
                 last_error = RuntimeError(
-                    f"OpenRouter transport failure during JSON-mode fallback model={model}: {error}"
+                    f"Nvidia NIM transport failure during JSON-mode fallback model={model}: {error}"
                 )
                 if index + 1 < len(models):
                     next_model = models[index + 1]
                     print(
-                        f"OpenRouter model={model} failed during JSON-mode fallback; "
+                        f"Nvidia NIM model={model} failed during JSON-mode fallback; "
                         f"trying fallback model={next_model}."
                     )
                     continue
@@ -445,12 +444,12 @@ def openrouter_chat(prompt, timeout=60, json_mode=False, temperature=None):
 
         if response.status_code >= 400:
             last_error = RuntimeError(
-                f"OpenRouter HTTP {response.status_code} model={model}: {response.text[:300]}"
+                f"Nvidia NIM HTTP {response.status_code} model={model}: {response.text[:300]}"
             )
             if index + 1 < len(models):
                 next_model = models[index + 1]
                 print(
-                    f"OpenRouter model={model} failed HTTP {response.status_code}; "
+                    f"Nvidia NIM model={model} failed HTTP {response.status_code}; "
                     f"trying fallback model={next_model}."
                 )
                 continue
@@ -460,12 +459,12 @@ def openrouter_chat(prompt, timeout=60, json_mode=False, temperature=None):
             data = response.json()
         except (TypeError, ValueError) as error:
             last_error = RuntimeError(
-                f"OpenRouter returned invalid JSON model={model}: {error}"
+                f"Nvidia NIM returned invalid JSON model={model}: {error}"
             )
             if index + 1 < len(models):
                 next_model = models[index + 1]
                 print(
-                    f"OpenRouter model={model} returned an invalid response envelope; "
+                    f"Nvidia NIM model={model} returned an invalid response envelope; "
                     f"trying fallback model={next_model}."
                 )
                 continue
@@ -473,7 +472,7 @@ def openrouter_chat(prompt, timeout=60, json_mode=False, temperature=None):
 
         if not isinstance(data, dict):
             last_error = RuntimeError(
-                f"OpenRouter returned an invalid response envelope model={model}: expected object"
+                f"Nvidia NIM returned an invalid response envelope model={model}: expected object"
             )
         else:
             choices = data.get("choices") or []
@@ -481,7 +480,7 @@ def openrouter_chat(prompt, timeout=60, json_mode=False, temperature=None):
                 error = data.get("error") or {}
                 message = error.get("message", "unknown error") if isinstance(error, dict) else "unknown error"
                 last_error = RuntimeError(
-                    f"OpenRouter returned no choices: {message}"
+                    f"Nvidia NIM returned no choices: {message}"
                 )
             else:
                 choice = choices[0]
@@ -490,21 +489,21 @@ def openrouter_chat(prompt, timeout=60, json_mode=False, temperature=None):
                 content = message.get("content", "")
                 if isinstance(content, str) and content.strip():
                     return content.strip()
-                last_error = RuntimeError("OpenRouter returned empty content")
+                last_error = RuntimeError("Nvidia NIM returned empty content")
 
         if index + 1 < len(models):
             next_model = models[index + 1]
             print(
-                f"OpenRouter model={model} produced no usable content; "
+                f"Nvidia NIM model={model} produced no usable content; "
                 f"trying fallback model={next_model}."
             )
 
-    raise last_error or RuntimeError("OpenRouter returned no usable content")
+    raise last_error or RuntimeError("Nvidia NIM returned no usable content")
 
 
-def openrouter_chat_json(prompt, timeout=60):
+def nvidia_chat_json(prompt, timeout=60):
     """Use for pipeline calls that require a strict JSON contract (content_engine)."""
-    return openrouter_chat(prompt, timeout=timeout, json_mode=True)
+    return nvidia_chat(prompt, timeout=timeout, json_mode=True)
 
 
 def parse_posts(raw):
@@ -594,7 +593,7 @@ def score_posts_quality(posts):
         return None
     labeled = "\n\n".join(f"POST {post['number']}\n{post['body']}" for post in posts)
     try:
-        raw = openrouter_chat(
+        raw = nvidia_chat(
             "Score each post 1-10 for specificity, freshness, clarity and scroll-stopping quality. "
             "Output ONLY one line per post in the form POST N SCORE: number.\n\n" + labeled,
             timeout=40,
@@ -621,7 +620,7 @@ def generate_threads(articles, state):
     for attempt in range(1, MAX_GENERATION_ATTEMPTS + 1):
         print(f"Generation attempt {attempt}/{MAX_GENERATION_ATTEMPTS}...")
         try:
-            raw = openrouter_chat(prompt)
+            raw = nvidia_chat(prompt)
             posts = parse_posts(raw)
             validate_posts(posts, articles, relatable_topics, state.get("recent_post_titles", []))
             score = score_posts_quality(posts)
