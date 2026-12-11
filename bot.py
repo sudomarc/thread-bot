@@ -380,6 +380,7 @@ def _nvidia_request(prompt, timeout, temperature, use_json_mode, model=None):
         "model": model or NVIDIA_MODEL,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": temperature,
+        "stream": False,
     }
     if use_json_mode:
         payload["response_format"] = {"type": "json_object"}
