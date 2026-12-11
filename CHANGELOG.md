@@ -5,7 +5,7 @@ All notable changes to Thread Bot are documented here.
 ## [Unreleased]
 
 ### Fixed
-- Nvidia NIM fallback `openai/gpt-oss-20b` reached end of life (HTTP 410); default fallback is now `openai/gpt-oss-120b`, and the primary model gets one extra transport retry before fallback.
+- Nvidia NIM fallbacks `openai/gpt-oss-20b` and `openai/gpt-oss-120b` reached end of life (HTTP 410, absent from the live /v1/models endpoint); default fallback is now `minimaxai/minimax-m3.1-flash` (verified present on /v1/models), and the primary model gets one extra transport retry after a 20s backoff before fallback.
 - Strategy posts hardcoded `SOURCE: NEWS 1`, so the first fetched article was recorded as used and reported in `latest_sources.txt` instead of the article the pipeline actually selected. The real story stayed eligible for reuse on the next run.
 - Relatable topic rotation never advanced in strategy mode, so every humor/question slot reused the same topic; once all topics were used it also restarted at the first one instead of the least recently used.
 - `save_state` deduplicated `recent_post_types` and `recent_engagement_patterns`, erasing the repeat history the diversity fields exist to record, and kept the oldest occurrence of set-like history so re-used titles/URLs aged out early.

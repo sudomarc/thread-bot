@@ -44,16 +44,16 @@ class BotUnitTests(unittest.TestCase):
         empty = MagicMock(status_code=200)
         empty.json.return_value = {"model": "z-ai/glm-5.3-flash", "choices": [{"message": {"content": ""}}]}
         accepted = MagicMock(status_code=200)
-        accepted.json.return_value = {"model": "openai/gpt-oss-120b", "choices": [{"message": {"content": '{"ok": true}'}}]}
+        accepted.json.return_value = {"model": "minimaxai/minimax-m3.1-flash", "choices": [{"message": {"content": '{"ok": true}'}}]}
         with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
-             patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("openai/gpt-oss-120b",)), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("minimaxai/minimax-m3.1-flash",)), \
              patch.object(bot, "request_with_retries", side_effect=[empty, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 2)
         self.assertEqual(mocked.call_args_list[0].kwargs["json"]["model"], "z-ai/glm-5.3-flash")
-        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "openai/gpt-oss-120b")
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "minimaxai/minimax-m3.1-flash")
 
     def test_nvidia_chat_falls_back_on_primary_429_without_burning_http_retries(self):
         limited = MagicMock(status_code=429, text='{"error":{"message":"temporarily rate-limited"}}')
@@ -62,7 +62,7 @@ class BotUnitTests(unittest.TestCase):
         with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
              patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
-                 "openai/gpt-oss-120b",
+                 "minimaxai/minimax-m3.1-flash",
                  "nvidia/llama-3.3-nemotron-super-49b-v1",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[limited, accepted]) as mocked:
@@ -70,7 +70,7 @@ class BotUnitTests(unittest.TestCase):
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 2)
         self.assertEqual(mocked.call_args_list[0].kwargs["retryable_statuses"], set())
-        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "openai/gpt-oss-120b")
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "minimaxai/minimax-m3.1-flash")
 
     def test_nvidia_chat_falls_back_after_transport_failure(self):
         transport_error = RuntimeError(
@@ -83,16 +83,18 @@ class BotUnitTests(unittest.TestCase):
         with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
              patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
-                 "openai/gpt-oss-120b",
+                 "minimaxai/minimax-m3.1-flash",
              )), \
+             patch.object(bot.time, "sleep") as sleep_mock, \
              patch.object(bot, "request_with_retries", side_effect=[transport_error, transport_error, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
+        sleep_mock.assert_called_once_with(bot.NVIDIA_TRANSPORT_BACKOFF_SECONDS)
         self.assertEqual(mocked.call_count, 3)
         self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "z-ai/glm-5.3-flash")
         self.assertEqual(
             mocked.call_args_list[2].kwargs["json"]["model"],
-            "openai/gpt-oss-120b",
+            "minimaxai/minimax-m3.1-flash",
         )
 
     def test_nvidia_chat_falls_back_when_json_mode_compatibility_retry_has_transport_failure(self):
@@ -107,7 +109,7 @@ class BotUnitTests(unittest.TestCase):
         with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
              patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
-                 "openai/gpt-oss-120b",
+                 "minimaxai/minimax-m3.1-flash",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[rejected, transport_error, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
@@ -115,7 +117,7 @@ class BotUnitTests(unittest.TestCase):
         self.assertEqual(mocked.call_count, 3)
         self.assertEqual(
             mocked.call_args_list[2].kwargs["json"]["model"],
-            "openai/gpt-oss-120b",
+            "minimaxai/minimax-m3.1-flash",
         )
 
     def test_nvidia_chat_falls_back_after_invalid_response_envelope(self):
@@ -128,7 +130,7 @@ class BotUnitTests(unittest.TestCase):
         with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
              patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
-                 "openai/gpt-oss-120b",
+                 "minimaxai/minimax-m3.1-flash",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[malformed, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
@@ -144,14 +146,14 @@ class BotUnitTests(unittest.TestCase):
         with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
              patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
-                 "openai/gpt-oss-120b",
+                 "minimaxai/minimax-m3.1-flash",
                  "nvidia/llama-3.3-nemotron-super-49b-v1",
              )), \
              patch.object(bot, "request_with_retries", side_effect=[empty, limited, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 3)
-        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "openai/gpt-oss-120b")
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "minimaxai/minimax-m3.1-flash")
         self.assertEqual(mocked.call_args_list[2].kwargs["json"]["model"], "nvidia/llama-3.3-nemotron-super-49b-v1")
 
     def test_clean_text_preserves_unicode(self):

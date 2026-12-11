@@ -24,7 +24,7 @@ NVIDIA_FALLBACK_MODELS = tuple(
     model.strip()
     for model in os.environ.get(
         "NVIDIA_FALLBACK_MODELS",
-        "openai/gpt-oss-120b",
+        "minimaxai/minimax-m3.1-flash",
     ).split(",")
     if model.strip()
 )
@@ -48,6 +48,9 @@ MAX_GENERATION_ATTEMPTS = 3
 NEWS_MAX_AGE_HOURS = 72
 REQUEST_USER_AGENT = "thread-bot/2.1 (+https://github.com/sudomarc/thread-bot)"
 RETRYABLE_HTTP = {408, 409, 425, 429, 500, 502, 503, 504}
+# Pause before retrying the primary after a transport failure: immediate
+# retries right after a rejected attempt look like rate limiting upstream.
+NVIDIA_TRANSPORT_BACKOFF_SECONDS = 20
 TRACKING_QUERY_KEYS = {"fbclid", "gclid", "mc_cid", "mc_eid"}
 
 
@@ -418,7 +421,8 @@ def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
                     raise
                 # One extra transport attempt on the primary before falling
                 # back: a transient connection drop should not burn the chain.
-                print(f"Nvidia NIM model={model} transport failure; retrying primary once.")
+                print(f"Nvidia NIM model={model} transport failure; backing off {NVIDIA_TRANSPORT_BACKOFF_SECONDS}s then retrying primary once.")
+                time.sleep(NVIDIA_TRANSPORT_BACKOFF_SECONDS)
                 response = _nvidia_request(prompt, timeout, effective_temperature, json_mode, model=model)
         except RuntimeError as error:
             last_error = RuntimeError(f"Nvidia NIM transport failure model={model}: {error}")
