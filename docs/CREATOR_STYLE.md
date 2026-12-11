@@ -167,3 +167,7 @@ identity — as long as it stays clearly fictional/educational (see guardrails).
   term and it is still small.
 - Refresh this guide after the next 20–25 published posts with recorded
   performance, and retire any rule the new data contradicts.
+
+## Run log
+
+- 2026-12-11: guide merged (PR #20); first manual run requested by Patrick to email post proposals for review. Nothing is published to Threads automatically.
