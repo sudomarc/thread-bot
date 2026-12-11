@@ -452,11 +452,10 @@ def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
                     continue
                 raise last_error from error
 
-        if response.status_code in {401, 402, 403}:
+        if response.status_code in {401, 402}:
             guidance = {
                 401: "authentication failed; verify NVIDIA_API_KEY",
                 402: "account billing or credits issue; verify the NVIDIA account",
-                403: "access denied; verify NVIDIA_API_KEY permissions and model access",
             }[response.status_code]
             raise RuntimeError(
                 f"Nvidia NIM HTTP {response.status_code} model={model}: {guidance}. "
