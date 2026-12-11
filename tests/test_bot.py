@@ -322,6 +322,8 @@ SOURCE: NEWS 3
         self.assertIn("if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-bot]'))", workflow)
         self.assertIn("NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL || 'z-ai/glm-5.3-flash' }}", workflow)
         self.assertIn("NVIDIA_FALLBACK_MODELS: ${{ vars.NVIDIA_FALLBACK_MODELS || 'minimaxai/minimax-m3.1-flash' }}", workflow)
+        self.assertIn("group: thread-bot-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}", workflow)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
 
     def _save_and_return(self, state):
         with tempfile.TemporaryDirectory() as directory:
