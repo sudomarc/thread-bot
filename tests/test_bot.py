@@ -146,7 +146,7 @@ class BotUnitTests(unittest.TestCase):
              patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
                  "minimaxai/minimax-m3.1-flash",
              )), \
-             patch.object(bot, "time.sleep") as sleep_mock, \
+             patch.object(bot.time, "sleep") as sleep_mock, \
              patch.object(bot, "request_with_retries", side_effect=[rejected, transport_error, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
@@ -167,7 +167,7 @@ class BotUnitTests(unittest.TestCase):
         with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
              patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
              patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("minimaxai/minimax-m3.1-flash",)), \
-             patch.object(bot, "time.sleep") as sleep_mock, \
+             patch.object(bot.time, "sleep") as sleep_mock, \
              patch.object(bot, "request_with_retries", side_effect=[retired, transport_error, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
