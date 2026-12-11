@@ -20,11 +20,12 @@ import requests
 NEWS_API_KEY = os.environ.get("NEWS_API_KEY", "").strip()
 NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "").strip()
 NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", "z-ai/glm-5.3-flash").strip() or "z-ai/glm-5.3-flash"
+DEFAULT_NVIDIA_FALLBACK_MODEL = "minimaxai/minimax-m3.1-flash"
 NVIDIA_FALLBACK_MODELS = tuple(
     model.strip()
     for model in os.environ.get(
         "NVIDIA_FALLBACK_MODELS",
-        "minimaxai/minimax-m3.1-flash",
+        DEFAULT_NVIDIA_FALLBACK_MODEL,
     ).split(",")
     if model.strip()
 )
@@ -382,19 +383,21 @@ def _nvidia_request(prompt, timeout, temperature, use_json_mode, model=None):
         "model": model or NVIDIA_MODEL,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": temperature,
+        "stream": False,
     }
     if use_json_mode:
         payload["response_format"] = {"type": "json_object"}
-    # Let nvidia_chat own model failover. Do not burn four HTTP retries
-    # on a model-level 429/5xx before the fallback chain can run.
+    # Try each model once; nvidia_chat owns the delayed primary retry and model failover.
+    # Avoid multiplying the transport retry budget across every configured model.
     return request_with_retries(
         "POST",
         f"{NVIDIA_BASE_URL}/chat/completions",
-        retries=4,
+        retries=1,
         timeout=timeout,
         retryable_statuses=set(),
         headers={
             "Authorization": f"Bearer {NVIDIA_API_KEY}",
+            "Accept": "application/json",
             "Content-Type": "application/json",
         },
         json=payload,
@@ -453,6 +456,16 @@ def nvidia_chat(prompt, timeout=60, json_mode=False, temperature=None):
                     )
                     continue
                 raise last_error from error
+
+        if response.status_code in {401, 402}:
+            guidance = {
+                401: "authentication failed; verify NVIDIA_API_KEY",
+                402: "account billing or credits issue; verify the NVIDIA account",
+            }[response.status_code]
+            raise RuntimeError(
+                f"Nvidia NIM HTTP {response.status_code} model={model}: {guidance}. "
+                f"Provider response: {response.text[:200]}"
+            )
 
         if response.status_code >= 400:
             last_error = RuntimeError(
