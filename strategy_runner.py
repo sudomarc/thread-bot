@@ -64,6 +64,30 @@ STRATEGY_POSTS = [
     ("gaming", "gaming", "What game would you want an AI-powered NPC to actually remember you in?", "Use the gaming source as context, but make the post primarily a question that invites stories and debate."),
 ]
 
+
+# Distilled from @marco__po's own Threads data (2026-09-12 to 2026-12-11:
+# 107,350 views, 99.9% from non-followers). Full evidence: docs/CREATOR_STYLE.md.
+# Appended to every editorial brief so generation writes in the creator's
+# proven voice. This is style direction only, never factual evidence.
+CREATOR_STYLE_GUIDE = (
+    "Creator voice (trained on the account's own top posts): short English, "
+    "1-2 lines preferred, lowercase-casual, one idea and one emotion per post. "
+    "Name the specific tool, version, or device; categories do not stop the scroll. "
+    "Winning formats: emotional allegiance/comeback arcs about a named tool, "
+    "one-word or tribal identity questions strangers can answer in one sentence, "
+    "playful fictional security scenarios, confession/debate questions, and "
+    "verified platform news with concrete device/version order. "
+    "Emoji as punctuation only (comic despair, or an alert for verified breaking news); "
+    "no hashtags. End questions with a side to pick, never a generic call to action. "
+    "Avoid: generic AI affection, context-free vagueness, link-first promotion, "
+    "long explanatory paragraphs, and relatable complaints with no hook or question. "
+    "Frame projects as a story, constraint, or question, never as an ad. "
+    "Guardrails: never invent clients, numbers, rollouts, dates, or results; "
+    "news claims need a checked source or the post does not ship; never ask for "
+    "credentials, tokens, or .env files, even as a joke; security content stays "
+    "defensive and educational, for networks the user owns or may manage."
+)
+
 PIPELINE_REPORT_PATH = "state/latest_content_evaluation.txt"
 
 ARTICLE_RELEVANCE_KEYWORDS = {
@@ -160,6 +184,7 @@ def _editorial_brief_from_slot(recipe, relatable_topic):
         f"Editorial instruction: {instruction}.",
         "Threads writing contract: write for a fast-scrolling feed. Keep the post compact, usually 3-7 short lines, with the hook immediately visible. Target a short read rather than an explanation; remove setup, repetition, filler, and essay-style context. End with the strongest line in the post: a sharp consequence, contrast, tension, or memorable takeaway. The final line should hit harder than the opening and should not merely summarize. Do not use a generic call to action or 'What do you think?' ending.",
         "Creator-safety rule: editorial context is not factual evidence. never invent hardware, spending, actions, results, quotes, or experiences. If first-person wording is unsupported, use an observational or general-builder framing instead.",
+        CREATOR_STYLE_GUIDE,
     ]
     if relatable_topic:
         parts.append(f"Relatable context: {relatable_topic[1]}.")
