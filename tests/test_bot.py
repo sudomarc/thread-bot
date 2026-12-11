@@ -21,6 +21,12 @@ class BotUnitTests(unittest.TestCase):
         self.assertFalse(sent_payload["stream"])
         self.assertEqual(mocked.call_args.kwargs["headers"]["Accept"], "application/json")
         self.assertEqual(mocked.call_args.kwargs["retries"], 1)
+        self.assertEqual(
+            mocked.call_args.kwargs["timeout"],
+            (bot.NVIDIA_CONNECT_TIMEOUT_SECONDS, bot.NVIDIA_DEFAULT_READ_TIMEOUT_SECONDS),
+        )
+        self.assertEqual(bot.NVIDIA_DEFAULT_READ_TIMEOUT_SECONDS, 180)
+        self.assertEqual(bot.NVIDIA_TRANSPORT_ATTEMPTS, 2)
 
     def test_nvidia_chat_plain_mode_omits_response_format(self):
         mock_response = MagicMock(status_code=200)
@@ -126,10 +132,10 @@ class BotUnitTests(unittest.TestCase):
             "minimaxai/minimax-m3.1-flash",
         )
 
-    def test_nvidia_chat_falls_back_when_json_mode_compatibility_retry_has_transport_failure(self):
+    def test_nvidia_chat_retries_transport_failure_during_json_mode_compatibility_retry(self):
         rejected = MagicMock(status_code=400, text="response_format not supported")
         transport_error = RuntimeError(
-            "Request failed after 4 attempts: HTTPSConnectionPool(host='integrate.api.nvidia.com')"
+            "Request failed after 1 attempts: HTTPSConnectionPool(host='integrate.api.nvidia.com')"
         )
         accepted = MagicMock(status_code=200)
         accepted.json.return_value = {
@@ -140,14 +146,41 @@ class BotUnitTests(unittest.TestCase):
              patch.object(bot, "NVIDIA_FALLBACK_MODELS", (
                  "minimaxai/minimax-m3.1-flash",
              )), \
+             patch.object(bot.time, "sleep") as sleep_mock, \
              patch.object(bot, "request_with_retries", side_effect=[rejected, transport_error, accepted]) as mocked:
             result = bot.nvidia_chat_json("prompt")
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(mocked.call_count, 3)
+        self.assertEqual(mocked.call_args_list[1].kwargs["json"]["model"], "z-ai/glm-5.3-flash")
+        self.assertEqual(mocked.call_args_list[2].kwargs["json"]["model"], "z-ai/glm-5.3-flash")
+        sleep_mock.assert_called_once_with(bot.NVIDIA_TRANSPORT_BACKOFF_SECONDS)
+
+    def test_nvidia_chat_retries_transport_failure_on_fallback_model(self):
+        retired = MagicMock(status_code=410, text="model retired")
+        transport_error = RuntimeError(
+            "Request failed after 1 attempts: HTTPSConnectionPool(host='integrate.api.nvidia.com')"
+        )
+        accepted = MagicMock(status_code=200)
+        accepted.json.return_value = {
+            "choices": [{"message": {"content": '{"ok": true}'}}]
+        }
+        with patch.object(bot, "NVIDIA_API_KEY", "test-key"), \
+             patch.object(bot, "NVIDIA_MODEL", "z-ai/glm-5.3-flash"), \
+             patch.object(bot, "NVIDIA_FALLBACK_MODELS", ("minimaxai/minimax-m3.1-flash",)), \
+             patch.object(bot.time, "sleep") as sleep_mock, \
+             patch.object(bot, "request_with_retries", side_effect=[retired, transport_error, accepted]) as mocked:
+            result = bot.nvidia_chat_json("prompt")
+        self.assertEqual(result, '{"ok": true}')
+        self.assertEqual(mocked.call_count, 3)
+        self.assertEqual(
+            mocked.call_args_list[1].kwargs["json"]["model"],
+            "minimaxai/minimax-m3.1-flash",
+        )
         self.assertEqual(
             mocked.call_args_list[2].kwargs["json"]["model"],
             "minimaxai/minimax-m3.1-flash",
         )
+        sleep_mock.assert_called_once_with(bot.NVIDIA_TRANSPORT_BACKOFF_SECONDS)
 
     def test_nvidia_chat_falls_back_after_invalid_response_envelope(self):
         malformed = MagicMock(status_code=200)
