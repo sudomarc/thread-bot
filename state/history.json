@@ -24,7 +24,6 @@
     "ai_hype_fatigue"
   ],
   "recent_post_titles": [
-    "When your group chat turns into a tech news flash",
     "Refreshing the feed for the umpteenth time",
     "Two back-to-back PlayStation shows incoming",
     "Visa's new shield aims to freeze fraud mid-transaction",
@@ -83,7 +82,8 @@
     "Should AI systems be held legally liable for transport accidents, shifting blame from ministers to the technology itself?",
     "Researchers will upload sensitive actograms to a random AI web tool before they `pip install trace-digitiser` and learn to set axis bounds manually.",
     "verdicts over seeds with confidence intervals looks like rigor but might just be statistical theater for noisy GPUs",
-    "Your AI agent flags a Spectral violation on a legitimate hotfix. Do you fix the code, the rule, or disable the check?"
+    "Your AI agent flags a Spectral violation on a legitimate hotfix. Do you fix the code, the rule, or disable the check?",
+    "If a motion-activated light saves one bird per night but makes a homeowner feel unsafe, who decides the trade-off — the resident or the migrant passing through?"
   ],
   "seen_article_urls": [
     "https://torrentfreak.com/take-two-expands-gta-6-leak-hunt-with-dmca-subpoenas/",
@@ -274,13 +274,14 @@
     "https://www.dw.com/en/spain-transport-minister-offers-resignation-in-wake-of-train-accident/a-79848097",
     "https://pypi.org/project/trace-digitiser/2.1.0",
     "https://pypi.org/project/runlab-client/0.4.10",
-    "https://www.infoq.com/articles/architecture-as-code-finos-calm"
+    "https://www.infoq.com/articles/architecture-as-code-finos-calm",
+    "https://www.lifesciencesworld.com/do-birds-like-light-at-night"
   ],
-  "last_run_at": "2026-12-12T09:08:25.634402+00:00",
+  "last_run_at": "2026-12-14T06:20:19.272142+00:00",
   "schema_version": 2,
-  "strategy_cursor": 18,
-  "strategy_last_format": "question",
-  "strategy_last_run_at": "2026-12-12T09:08:25.634105+00:00",
+  "strategy_cursor": 19,
+  "strategy_last_format": "news_explainer",
+  "strategy_last_run_at": "2026-12-14T06:20:19.271894+00:00",
   "strategy_targets": {
     "views": "20,000-30,000 / 30 days",
     "spectators": "12,000+ / 30 days",
@@ -290,10 +291,10 @@
   },
   "last_pipeline_decision": "PUBLISH",
   "last_pipeline_scores": {
-    "idea_score": 91.5,
-    "quality_score": 92.0,
-    "final_score": 91.7,
-    "fact_confidence": 0.9
+    "idea_score": 87.0,
+    "quality_score": 87.0,
+    "final_score": 87.0,
+    "fact_confidence": 0.8
   },
   "recent_content_topics": [
     "iPhone Duoは2026年に折りたたみスマホ市場で25％のシェアを獲得するとの予測",
@@ -312,7 +313,8 @@
     "Spain transport minister offers resignation in wake of train accident",
     "trace-digitiser 2.1.0",
     "runlab-client 0.4.10",
-    "Article: Architecture as Code for the Agentic AI Era: Lessons from FINOS CALM"
+    "Article: Architecture as Code for the Agentic AI Era: Lessons from FINOS CALM",
+    "Do birds like light at night?"
   ],
   "strategy_mix": {
     "builder_experience": 8,
@@ -332,7 +334,8 @@
     "OPINION",
     "OPINION",
     "ENGAGEMENT_QUESTION",
-    "ENGAGEMENT_QUESTION"
+    "ENGAGEMENT_QUESTION",
+    "EXPLANATION"
   ],
   "recent_engagement_patterns": [
     "RECOGNITION_HUMOR",
@@ -344,8 +347,9 @@
     "POSITION",
     "POSITION",
     "PROJECT_SHARE",
-    "PREFERENCE"
+    "PREFERENCE",
+    "DISCOVERY"
   ],
-  "strategy_last_post_type": "ENGAGEMENT_QUESTION",
-  "strategy_last_engagement_pattern": "PREFERENCE"
+  "strategy_last_post_type": "EXPLANATION",
+  "strategy_last_engagement_pattern": "DISCOVERY"
 }
